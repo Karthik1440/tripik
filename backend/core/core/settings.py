@@ -28,12 +28,30 @@ load_dotenv(BASE_DIR / '.env')
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-9b&!)7pl_v%0$1e3j)i@f&xo#9(34*)!!gxlh)nucq-h7k!0@v'
-
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = ['*', '.up.railway.app', '.render.com', '.vercel.app', 'localhost', '127.0.0.1']
+SECRET_KEY = os.getenv('SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'django-insecure-local-dev-only-key'
+    else:
+        raise ValueError("SECRET_KEY environment variable must be set when DEBUG is False.")
+
+allowed_hosts_env = os.getenv('ALLOWED_HOSTS', '')
+ALLOWED_HOSTS = (
+    [h.strip() for h in allowed_hosts_env.split(',') if h.strip()]
+    if allowed_hosts_env
+    else [
+        'api.tripik.in',
+        'www.tripik.in',
+        'tripik.in',
+        '.amazonaws.com',
+        '.awsapprunner.com',
+        '.elasticbeanstalk.com',
+        'localhost',
+        '127.0.0.1',
+    ]
+)
 
 
 # Application definition
@@ -135,7 +153,6 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-CORS_ALLOW_ALL_ORIGINS = True  # Simplified for deployment; can narrow later
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
@@ -146,7 +163,6 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.AllowAny',  # ← changed from IsAuthenticated
     ],
 }
-SECRET_KEY = os.getenv('SECRET_KEY', 'fallback-secret-key')
 FIREBASE_CREDENTIALS_PATH = os.getenv('FIREBASE_CREDENTIALS_PATH')
 # ImageKit Settings
 IMAGEKIT_PUBLIC_KEY = os.getenv('IMAGEKIT_PUBLIC_KEY', '')
@@ -166,17 +182,44 @@ STORAGES = {
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-CORS_ALLOW_ALL_ORIGINS = True
+cors_origins_env = os.getenv('CORS_ALLOWED_ORIGINS', '')
+if cors_origins_env:
+    CORS_ALLOWED_ORIGINS = [o.strip() for o in cors_origins_env.split(',') if o.strip()]
+elif DEBUG:
+    CORS_ALLOW_ALL_ORIGINS = True
+else:
+    CORS_ALLOWED_ORIGINS = [
+        'https://www.tripik.in',
+        'https://tripik.in',
+        'http://localhost:3000',
+        'http://127.0.0.1:3000',
+    ]
+    CORS_ALLOWED_ORIGIN_REGEXES = [
+        r'^https://.*\.amplifyapp\.com$',
+        r'^https://.*\.cloudfront\.net$',
+    ]
+
 CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = [
     'https://www.tripik.in',
     'https://tripik.in',
-    'https://*.vercel.app',
-    'https://*.railway.app',
-    'https://*.render.com',
+    'https://api.tripik.in',
+    'https://*.amplifyapp.com',
+    'https://*.cloudfront.net',
+    'https://*.awsapprunner.com',
+    'https://*.elasticbeanstalk.com',
     'http://localhost:3000',
     'http://127.0.0.1:3000',
 ]
+
+# AWS Load Balancer / Nginx reverse-proxy SSL support
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
+SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'False') == 'True'
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
 
 CACHES = {
     'default': {
